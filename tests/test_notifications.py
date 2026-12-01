@@ -345,3 +345,110 @@ def test_summary_uses_event_language_in_background_and_preview(event, config):
         assert "E-Mail-Adressen von Kunden: 2" in preview_email(config).body
         from pretix_dataprotection_monitor.mailing import issues_summary
         assert issues_summary({}, {}, {}) == "Keine Befunde"
+
+
+def test_rich_email_preserves_styles_and_plain_text():
+    config = NotificationSettings(
+        administrator_email=FALLBACK, body_is_html=True,
+        subject="Review {event_name}",
+        body='<h2 style="color:#123456;text-align:center">Review</h2>'
+             '<p><strong>Bold</strong> <em>Italic</em> <u>Underline</u> <s>Strike</s>'
+             '<span style="font-size:24px;background-color:#ffff00">Highlight</span></p>'
+             '<ul><li>{event_name}</li></ul>'
+             '<table><tr><td style="border:1px solid #777;padding:8px">Cell</td></tr></table>'
+             '<p><a href="https://example.org/help">Guide</a></p>',
+    )
+    native = send_test_email(config)
+    message = mail.outbox[0]
+    assert "<strong>Bold</strong>" in native.body_html
+    assert "color:#123456" in native.body_html
+    assert "<table>" in native.body_html
+    assert "Bold" in message.body and "<strong>" not in message.body
+    assert "https://example.org/help" in message.body
+    assert len(message.alternatives) == 1
+    assert native.body_html in message.alternatives[0].content.get_payload()[0].get_payload(decode=True).decode()
+    assert "<strong>Bold</strong>" in preview_email(config).preview_html()
+
+
+def test_rich_email_sanitizes_html_styles_and_placeholders():
+    from pretix_dataprotection_monitor.rich_mail import clean_html
+    values = {"event_name": '<img src=x onerror="alert(1)"> **name**',
+              "event_url": 'javascript:alert(1)'}
+    body = ('<p onclick="alert(1)" style="color:red;position:fixed;'
+            'background-image:url(https://example.org/track)">'
+            '{event_name}</p><a href="{event_url}">Unsafe</a>'
+            '<script>alert(1)</script><iframe src="https://example.org"></iframe>')
+    message = render_message("Review", body, values, body_is_html=True)
+    assert "<script" not in message.html and "<iframe" not in message.html
+    assert "onclick" not in message.html and "onerror=" not in clean_html('<img onerror="x">')
+    assert "javascript:" not in message.html
+    assert "position:" not in message.html and "background-image" not in message.html
+    assert "&lt;img" in message.html
+    assert "color:red" in message.html
+    assert "**name**" in message.body
+
+
+def test_rich_reminder_retries_with_same_html(event, order, config):
+    from django.core.mail.backends.locmem import EmailBackend
+    config.body_is_html = True
+    config.body = '<h2>Review</h2><p><strong>{issues_summary}</strong></p>'
+    config.save()
+    original = EmailBackend.send_messages
+    attempts = []
+
+    def fail_once(backend, messages):
+        attempts.append(messages[0].alternatives[0].content.get_payload()[0].get_payload(decode=True).decode())
+        if len(attempts) == 1:
+            raise smtplib.SMTPResponseException(421, b"fixture temporary failure")
+        return original(backend, messages)
+
+    with patch.object(EmailBackend, "send_messages", fail_once):
+        result = request_reminder(event.pk)
+    assert reconcile_reminder(result.reminder_id).state == Reminder.State.SENT
+    assert len(attempts) == 2 and attempts[0] == attempts[1]
+    assert "<strong>" in attempts[0]
+
+
+def test_rich_links_and_url_values_inherit_formatting():
+    values = {
+        "event_url": "https://example.org/control/?a=1&b=2",
+        "event_name": "https://example.org/from-another-placeholder",
+    }
+    message = render_message(
+        "Review",
+        '<p><span style="color:#6b3b76;font-weight:bold">[Open event]({event_url})</span></p>'
+        '<p><em>{event_url}</em></p><p><u>{event_name}</u></p>'
+        '<p><span style="font-size:24px">[Guide](https://example.org/guide)</span></p>'
+        '<p><a href="https://example.org/existing" style="color:#ff0000">Existing</a></p>'
+        '<p><span style="color:#c02040"><a href="https://example.org/inherited" style="">Inherited</a></span></p>',
+        values, body_is_html=True,
+    )
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(message.html, "html.parser")
+    links = soup.find_all("a")
+    assert len(links) == 6
+    assert links[0].get_text() == "Open event"
+    assert links[0]["href"] == values["event_url"]
+    assert "color:inherit" in links[0]["style"]
+    assert "font-weight:bold" in links[0].parent["style"]
+    assert links[1].parent.name == "em"
+    assert links[2]["href"] == values["event_name"]
+    assert links[2].parent.name == "u"
+    assert "font-size:24px" in links[3].parent["style"]
+    assert "color:#ff0000" in links[4]["style"]
+    assert "color:inherit" in links[5]["style"]
+    assert "color:#c02040" in links[5].parent["style"]
+    assert "[Open event]" not in message.body
+    assert values["event_url"] in message.body
+
+
+def test_rich_linkification_does_not_activate_unsafe_destinations():
+    message = render_message(
+        "Review",
+        '<p>[Unsafe]({event_url})</p><p>{event_name}</p>',
+        {"event_url": "javascript:alert(1)", "event_name": '<a href="javascript:alert(1)">Unsafe</a>'},
+        body_is_html=True,
+    )
+    from bs4 import BeautifulSoup
+    assert not BeautifulSoup(message.html, "html.parser").find_all("a")
+    assert "&lt;a" in message.html

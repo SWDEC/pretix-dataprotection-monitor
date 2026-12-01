@@ -43,6 +43,7 @@ repository URL if you publish under a different owner. Pin the base image
 to `FROM pretix/standalone:2026.9.2` so the build uses the tested release.
 
 ```dockerfile
+RUN python -m pip install --no-cache-dir "bleach[css]>=6.2,<7"
 RUN env -u DJANGO_SETTINGS_MODULE python -m pip install --no-cache-dir --no-deps \
     "pretix-dataprotection-monitor @ git+https://github.com/SWDEC/pretix-dataprotection-monitor.git" \
     && python -m pip check

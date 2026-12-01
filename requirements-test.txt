@@ -7,3 +7,4 @@ pretix-fontpack-free==1.11.2
 pretix-sofort==1.4.2
 pytest==9.2.0
 pytest-django==4.14.0
+bleach[css]>=6.2,<7

@@ -1,0 +1,12 @@
+{% load i18n %}
+<section aria-label="{% translate 'Email preview' %}">
+    <h2>{% if sample %}{% translate "Email preview · sample data" %}{% else %}{% translate "Email preview" %}{% endif %}</h2>
+    <div class="panel panel-default">
+        <div class="panel-heading">{% translate "Subject" %}</div>
+        <div class="panel-body">{{ preview.subject }}</div>
+    </div>
+    <div class="panel panel-default">
+        <div class="panel-heading">{% translate "Message" %}</div>
+        <div class="panel-body dp-mail-preview">{{ preview.body_html }}</div>
+    </div>
+</section>

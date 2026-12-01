@@ -1,7 +1,12 @@
 {% extends "pretixcontrol/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% load bootstrap3 %}
 {% block title %}{% translate "Data protection settings" %}{% endblock %}
+{% block custom_header %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'pretix_dataprotection_monitor/mail-editor.css' %}">
+<script src="{% static 'pretix_dataprotection_monitor/mail-editor.js' %}" defer></script>
+{% endblock %}
 {% block content %}
 <p><a href="{% url 'plugins:pretix_dataprotection_monitor:dashboard' %}">{% translate "Data Protection Monitor" %}</a></p>
 <h1>{% translate "Data protection settings" %}</h1>
@@ -15,16 +20,62 @@
     {% csrf_token %}
     {% bootstrap_form_errors form %}
     {% for field in form %}
+        {% if field.name == 'body_is_html' %}{{ field }}{% else %}
         {% bootstrap_field field layout='control' %}
+        {% endif %}
         {% if field.name == 'body' %}
+            {{ editor_html|json_script:"dp-mail-initial" }}
+            <div id="dp-mail-tools" class="dp-mail-tools" hidden>
+                <div role="toolbar" aria-label="{% translate 'Email formatting' %}" class="dp-mail-toolbar">
+                    <button type="button" class="btn btn-default" data-command="undo" title="{% translate 'Undo' %}">↶</button>
+                    <button type="button" class="btn btn-default" data-command="redo" title="{% translate 'Redo' %}">↷</button>
+                    <button type="button" class="btn btn-default" data-command="bold" title="{% translate 'Bold' %}"><b>B</b></button>
+                    <button type="button" class="btn btn-default" data-command="italic" title="{% translate 'Italic' %}"><i>I</i></button>
+                    <button type="button" class="btn btn-default" data-command="underline" title="{% translate 'Underline' %}"><u>U</u></button>
+                    <button type="button" class="btn btn-default" data-command="strikeThrough" title="{% translate 'Strikethrough' %}"><s>S</s></button>
+                    <button type="button" class="btn btn-default" data-command="subscript" title="{% translate 'Subscript' %}">x₂</button>
+                    <button type="button" class="btn btn-default" data-command="superscript" title="{% translate 'Superscript' %}">x²</button>
+                    <label>{% translate "Paragraph style" %}<select class="form-control" data-select="formatBlock">
+                        <option value="p">{% translate "Paragraph" %}</option>
+                        <option value="h1">{% translate "Heading" %} 1</option><option value="h2">{% translate "Heading" %} 2</option><option value="h3">{% translate "Heading" %} 3</option>
+                        <option value="h4">{% translate "Heading" %} 4</option><option value="h5">{% translate "Heading" %} 5</option><option value="h6">{% translate "Heading" %} 6</option>
+                        <option value="blockquote">{% translate "Quote" %}</option><option value="pre">{% translate "Code block" %}</option>
+                    </select></label>
+                    <label>{% translate "Font" %}<select class="form-control" data-select="fontName">
+                        <option value="Arial">Arial</option><option value="Verdana">Verdana</option><option value="Georgia">Georgia</option><option value="Times New Roman">Times New Roman</option><option value="Courier New">Courier New</option>
+                    </select></label>
+                    <label>{% translate "Font size" %}<select class="form-control" data-size>
+                        <option value="12px">12</option><option value="14px">14</option><option value="16px" selected>16</option><option value="18px">18</option><option value="24px">24</option><option value="32px">32</option>
+                    </select></label>
+                    <label>{% translate "Text colour" %}<input type="color" value="#222222" data-colour="foreColor"></label>
+                    <label>{% translate "Highlight colour" %}<input type="color" value="#ffff00" data-colour="hiliteColor"></label>
+                    <button type="button" class="btn btn-default" data-command="insertUnorderedList" title="{% translate 'Bullet list' %}">• {% translate "List" %}</button>
+                    <button type="button" class="btn btn-default" data-command="insertOrderedList" title="{% translate 'Numbered list' %}">1. {% translate "List" %}</button>
+                    <button type="button" class="btn btn-default" data-command="outdent" title="{% translate 'Decrease indent' %}">⇤</button>
+                    <button type="button" class="btn btn-default" data-command="indent" title="{% translate 'Increase indent' %}">⇥</button>
+                    <button type="button" class="btn btn-default" data-command="justifyLeft">{% translate "Left" %}</button>
+                    <button type="button" class="btn btn-default" data-command="justifyCenter">{% translate "Centre" %}</button>
+                    <button type="button" class="btn btn-default" data-command="justifyRight">{% translate "Right" %}</button>
+                    <button type="button" class="btn btn-default" data-command="justifyFull">{% translate "Justify" %}</button>
+                    <button type="button" class="btn btn-default" data-command="insertHorizontalRule">{% translate "Divider" %}</button>
+                    <button type="button" class="btn btn-default" data-command="removeFormat">{% translate "Clear formatting" %}</button>
+                </div>
+                <div class="dp-mail-toolbar">
+                    <label>{% translate "Rows" %}<input type="number" class="form-control" id="dp-mail-rows" min="1" max="10" value="2"></label>
+                    <label>{% translate "Columns" %}<input type="number" class="form-control" id="dp-mail-columns" min="1" max="6" value="2"></label>
+                    <button type="button" class="btn btn-default" id="dp-mail-table">{% translate "Insert table" %}</button>
+                    <button type="button" class="btn btn-default" id="dp-mail-delete-table">{% translate "Remove table" %}</button>
+                </div>
+                <p class="help-block">{% translate "Select text and use the toolbar. Placeholders can be formatted like normal text. Paste inserts plain text." %}</p>
+            </div>
             <div class="well well-sm">
                 <p>{% translate "Available placeholders:" %} {% for placeholder in placeholders %}<code>{% templatetag openbrace %}{{ placeholder }}{% templatetag closebrace %}</code>{% if not forloop.last %}, {% endif %}{% endfor %}. {% translate "Double braces for literal braces." %}</p>
-                <p>{% translate "Paste an HTTP or HTTPS URL, or use the following syntax for a named link." %} <code>[Guide](https://example.org/guide)</code></p>
+                <p>{% translate "Write links directly in the text, then select the link text to format it." %} <code>[Name](https://link.com)</code> · <code>[Name]({event_url})</code> · <code>{event_url}</code></p>
                 <button type="submit" class="btn btn-default" name="action" value="preview" formnovalidate>{% translate "Preview email" %}</button>
                 <button type="submit" class="btn btn-default" name="action" value="test" formnovalidate>{% translate "Send test email" %}</button>
             </div>
             {% if preview %}
-                <div class="panel panel-default"><div class="panel-heading">{% translate "Email preview · sample data" %}</div><div class="panel-body">{{ preview.preview_html }}</div></div>
+                {% include "pretix_dataprotection_monitor/email_preview.html" with sample=True %}
             {% endif %}
         {% endif %}
     {% endfor %}

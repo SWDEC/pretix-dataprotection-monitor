@@ -1,5 +1,7 @@
 from urllib.parse import urljoin
 
+from .rich_mail import PENDING_HTML
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _, override
@@ -65,7 +67,7 @@ def preview_email(config, *, event=None, result=None):
         values = {**SAMPLE_VALUES, "issues_summary": issues_summary(
             {"customer_emails": 2, "attendee_names": 4}, {}, {},
         )}
-        return render_message(config.subject, config.body, values)
+        return render_message(config.subject, config.body, values, body_is_html=config.body_is_html)
     if event is None or result is None or result.event_id != event.pk:
         raise ValueError("Provide a matching event and audit result.")
     with override(event.settings.locale):
@@ -88,18 +90,23 @@ def _event_email(config, event, result):
         "issues_summary": issues_summary(result.identifiers, result.review, result.notices),
         "event_url": urljoin(settings.SITE_URL, path),
         "due_date": due.isoformat(sep=" ", timespec="minutes") if due else str(_("Unknown")),
-    })
+    }, body_is_html=config.body_is_html)
 
 
 def queue_message(address, message, *, kind):
     # System mail has no event, order or customer linkage. It uses the system
     # transport and avoids event BCC, Reply-To, prefix and signature settings.
-    return mail(
-        address, FormattedString(message.subject), BODY_TEMPLATE,
-        {"rendered_body": message.body},
-        plain_text_only=True, no_order_links=True, sensitive=True,
-        headers={MONITOR_HEADER: kind},
-    )
+    token = PENDING_HTML.set(message.html)
+    try:
+        return mail(
+            address, FormattedString(message.subject), BODY_TEMPLATE,
+            {"rendered_body": message.body},
+            plain_text_only=True, no_order_links=True, sensitive=True,
+            headers={MONITOR_HEADER: kind},
+        )
+    finally:
+        PENDING_HTML.reset(token)
+
 
 
 def send_test_email(config):

@@ -9,6 +9,7 @@ from pretix.base.models import Event, Organizer
 
 from .mailing import valid_address
 from .models import NotificationSettings
+from .rich_mail import clean_html, plain_text
 
 
 class ExclusionsField(forms.CharField):
@@ -55,7 +56,7 @@ class MonitorSettingsForm(forms.ModelForm):
     class Meta:
         model = NotificationSettings
         fields = (
-            "subject", "body", "administrator_email", "enabled", "grace_days",
+            "subject", "body", "body_is_html", "administrator_email", "enabled", "grace_days",
             "reminder_days", "hourly_limit", "audit_hours", "excluded_events",
             "excluded_organizers",
         )
@@ -69,7 +70,10 @@ class MonitorSettingsForm(forms.ModelForm):
             "hourly_limit": _("Maximum new reminders per rolling hour"),
             "audit_hours": _("Audit interval in hours"),
         }
-        widgets = {"body": forms.Textarea(attrs={"rows": 10})}
+        widgets = {
+            "body": forms.Textarea(attrs={"rows": 10}),
+            "body_is_html": forms.HiddenInput(),
+        }
         help_texts = {
             "administrator_email": _(
                 "Reminders go here if an event has no valid contact email. "
@@ -82,6 +86,14 @@ class MonitorSettingsForm(forms.ModelForm):
         self.approved_run = approved_run
         self.preview_only = preview_only
         self.was_enabled = self.instance.enabled
+
+    def clean_body(self):
+        value = self.cleaned_data["body"]
+        if str(self.data.get("body_is_html", "")).lower() in {"true", "1", "on"}:
+            value = clean_html(value)
+            if not plain_text(value):
+                raise ValidationError(_("Enter an email message."))
+        return value
 
     def _post_clean(self):
         if not self.preview_only:

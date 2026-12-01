@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pretix-dataprotection-monitor"
-version = "0.5.5"
+version = "0.6.0"
 description = "Read-only data protection auditing for pretix"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-dependencies = ["pretix>=2026.9.1"]
+dependencies = ["pretix>=2026.9.1", "bleach[css]>=6.2,<7"]
 
 [project.entry-points."pretix.plugin"]
 pretix_dataprotection_monitor = "pretix_dataprotection_monitor:PretixPluginMeta"
@@ -21,4 +21,4 @@ include = ["pretix_dataprotection_monitor*"]
 DJANGO_SETTINGS_MODULE = "tests.settings"
 
 [tool.setuptools.package-data]
-pretix_dataprotection_monitor = ["templates/pretix_dataprotection_monitor/*.txt", "templates/pretix_dataprotection_monitor/*.html", "locale/*/LC_MESSAGES/*.po", "locale/*/LC_MESSAGES/*.mo", "static/pretix_dataprotection_monitor/*.css"]
+pretix_dataprotection_monitor = ["templates/pretix_dataprotection_monitor/*.txt", "templates/pretix_dataprotection_monitor/*.html", "locale/*/LC_MESSAGES/*.po", "locale/*/LC_MESSAGES/*.mo", "static/pretix_dataprotection_monitor/*.css", "static/pretix_dataprotection_monitor/*.js"]

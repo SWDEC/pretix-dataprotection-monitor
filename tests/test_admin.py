@@ -27,6 +27,9 @@ def monitor_static_manifest(monkeypatch):
     # The test runtime ships pretix's manifest. The monitor is collected
     # separately during the custom production image build.
     monkeypatch.setitem(staticfiles_storage.hashed_files, asset, asset)
+    for name in ("mail-editor.css", "mail-editor.js"):
+        path = f"pretix_dataprotection_monitor/{name}"
+        monkeypatch.setitem(staticfiles_storage.hashed_files, path, path)
 
 
 def url(name, event_id=None):
@@ -330,3 +333,33 @@ def test_organizer_rating_color_and_sidebar_pulse(admin, event, status, score, r
     assert ('class="dp-monitor-attention"' in home) is pulse
     if pulse:
         assert "pretix_dataprotection_monitor/score.css" in home
+
+
+def test_visual_mail_preview_and_settings_sanitize_html(admin):
+    body = '<p style="color:#123456"><strong>{event_name}</strong></p>'
+    data = settings_data(body=body, body_is_html="true")
+    response = admin.post(url("settings"), {**data, "action": "preview"})
+    assert response.status_code == 200
+    assert '<strong>Sample Event</strong>' in response.content.decode()
+    from bs4 import BeautifulSoup
+    page = BeautifulSoup(response.content, "html.parser")
+    preview = page.find("section", attrs={"aria-label": "Email preview"})
+    panels = preview.select(".panel")
+    assert len(panels) == 2
+    assert panels[0].select_one(".panel-heading").get_text() == "Subject"
+    assert panels[1].select_one(".panel-heading").get_text() == "Message"
+    assert "Data protection review required" in panels[0].get_text()
+    assert "Data protection review required" not in panels[1].get_text()
+    assert admin.post(url("settings"), data).status_code == 302
+    config = NotificationSettings.objects.get()
+    assert config.body_is_html
+    response = admin.post(url("settings"), {**data, "body_is_html": "True", "action": "preview"})
+    assert '<strong>Sample Event</strong>' in response.content.decode()
+    assert "color:#123456" in config.body
+    response = admin.post(url("settings"), settings_data(
+        body='<p onclick="alert(1)">Hello</p><img src=x onerror="alert(1)">',
+        body_is_html="true",
+    ))
+    assert response.status_code == 302
+    assert "onclick" not in NotificationSettings.objects.get().body
+    assert "<img" not in NotificationSettings.objects.get().body

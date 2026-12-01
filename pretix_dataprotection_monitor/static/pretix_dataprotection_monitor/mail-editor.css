@@ -1,0 +1,12 @@
+.dp-mail-tools { margin: 0 0 16px; }
+.dp-mail-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; margin-bottom: 10px; }
+.dp-mail-toolbar label { font-size: 12px; margin: 0; }
+.dp-mail-toolbar select { width: auto; }
+.dp-mail-toolbar input[type=number] { width: 65px; }
+.dp-mail-toolbar input[type=color] { display: block; width: 38px; height: 34px; padding: 2px; }
+.dp-mail-editor { min-height: 300px; max-height: 700px; overflow: auto; border: 1px solid #999; border-radius: 4px; background: white; color: #222; padding: 14px; font: 16px Arial, sans-serif; }
+.dp-mail-editor:focus { outline: 2px solid #2672b9; outline-offset: 2px; }
+.dp-mail-editor table { border-collapse: collapse; width: 100%; }
+.dp-mail-editor td, .dp-mail-editor th { border: 1px solid #777; padding: 8px; min-width: 40px; }
+.dp-mail-editor pre { white-space: pre-wrap; font-family: inherit; }
+@media (max-width: 991px) { .dp-mail-tools { margin-left: 0; } }

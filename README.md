@@ -192,3 +192,22 @@ Synthetic previews and test messages use the active administrator language.
 German and English labels are included. Other languages use Django's
 translation catalogs and fall back to English for untranslated labels.
 Administrator-written subjects and bodies retain their configured text.
+
+The email body has a visual formatting toolbar for emphasis, underline,
+strikethrough, subscript and superscript, six heading levels, fonts and
+sizes, text and highlight colours, alignment, lists, indentation, links,
+dividers, quotes, code blocks and tables. Select text before formatting it.
+Existing text templates retain their representation until edited.
+Rich messages include a plain-text alternative and are sanitized before
+preview and delivery. Paste inserts plain text. Fonts and styling depend
+on the recipient's email client. Install the package dependencies,
+including Bleach's CSS sanitizer, and apply migrations before rollout.
+
+
+In the visual editor, type named links as `[Name](https://example.org)`
+or `[Name]({event_url})`. Completed links become selectable text in the
+editor. Select the displayed link text to change its colour, font, emphasis
+or size. A bare `{event_url}` becomes a link when the email is rendered.
+HTTP(S) URLs in other placeholder values are linked after substitution too.
+Links inherit the formatting of the surrounding text unless a link has an
+explicit colour. Formatting is immediately applied inside the editor.
