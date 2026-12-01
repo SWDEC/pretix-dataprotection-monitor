@@ -318,3 +318,30 @@ def test_test_email_has_safe_clickable_html_and_plain_text():
     assert '<a href="https://example.org/help">https://example.org/help</a>.' in rendered
     assert "&lt;script&gt;example&lt;/script&gt;" in rendered
     assert '<a href="javascript:' not in rendered
+
+
+def test_summary_uses_event_language_in_background_and_preview(event, config):
+    from django.utils.translation import get_language, override
+    from pretix_dataprotection_monitor.audit import AuditResult, Status
+
+    result = AuditResult(
+        event.pk, NOW, Status.ACTION_REQUIRED,
+        identifiers={"customer_emails": 2, "attendee_names": 4},
+        review={"payment_metadata": 1, "unknown_extension": 3},
+        notices={"shop_online": 1},
+    )
+    config.body = "{issues_summary}"
+    with scope(organizer=event.organizer_id), override("en"):
+        event.settings.locale = "de"
+        message = preview_email(config, event=event, result=result)
+        assert "E-Mail-Adressen von Kunden: 2" in message.body
+        assert "manuelle Prüfung" in message.body
+        assert "Zusätzliche Plugin-Daten" in message.body
+        assert "Der Ticketshop ist noch online." in message.body
+        assert get_language() == "en"
+        event.settings.locale = "en"
+        assert "Customer emails: 2" in preview_email(config, event=event, result=result).body
+    with override("de"):
+        assert "E-Mail-Adressen von Kunden: 2" in preview_email(config).body
+        from pretix_dataprotection_monitor.mailing import issues_summary
+        assert issues_summary({}, {}, {}) == "Keine Befunde"

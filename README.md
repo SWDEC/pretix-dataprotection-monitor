@@ -185,3 +185,10 @@ checks using synthetic fixtures and no deployment secrets.
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE).
+
+The `{issues_summary}` placeholder uses translated issue labels. Event
+notifications and event previews use the event's default language.
+Synthetic previews and test messages use the active administrator language.
+German and English labels are included. Other languages use Django's
+translation catalogs and fall back to English for untranslated labels.
+Administrator-written subjects and bodies retain their configured text.

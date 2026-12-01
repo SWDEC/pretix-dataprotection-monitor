@@ -555,3 +555,15 @@ msgstr "Prüfung empfohlen"
 
 msgid "Priority review"
 msgstr "Vorrangig prüfen"
+
+msgid "%(category)s (manual review): %(count)s"
+msgstr "%(category)s (manuelle Prüfung): %(count)s"
+
+msgid "Additional plugin data"
+msgstr "Zusätzliche Plugin-Daten"
+
+msgid "No findings"
+msgstr "Keine Befunde"
+
+msgid "Unknown"
+msgstr "Unbekannt"
