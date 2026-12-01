@@ -2,13 +2,14 @@ from urllib.parse import urljoin
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, override
 from django.core.validators import validate_email
 from django.urls import reverse
 from pretix.base.services.mail import INVALID_ADDRESS, mail
 from pretix.helpers.format import FormattedString
 
 from .templates_mail import render_message
+from .labels import ISSUE_LABELS
 
 MONITOR_HEADER = "X-Pretix-Data-Protection-Monitor"
 BODY_TEMPLATE = "pretix_dataprotection_monitor/reminder.txt"
@@ -18,7 +19,7 @@ SAMPLE_VALUES = {
     "organizer_name": "Sample Organizer",
     "event_end": "15 Aug 2026, 18:00",
     "days_since_event": 35,
-    "issues_summary": "Customer emails: 2\nAttendee names: 4",
+    "issues_summary": "",
     "event_url": "https://example.invalid/control/event/sample/example/",
     "due_date": "14 Sep 2026, 18:00",
 }
@@ -40,11 +41,38 @@ def resolve_recipient(event, fallback):
     return (address, "contact") if address else (valid_address(fallback), "fallback")
 
 
+def issues_summary(identifiers, review, notices):
+    def label(category):
+        return str(ISSUE_LABELS.get(category, _("Additional plugin data")))
+
+    lines = [
+        f"{label(category)}: {count}"
+        for category, count in sorted(identifiers.items())
+    ]
+    lines.extend(
+        _("%(category)s (manual review): %(count)s") % {
+            "category": label(category), "count": count,
+        }
+        for category, count in sorted(review.items())
+    )
+    if notices.get("shop_online"):
+        lines.append(str(_("The ticket shop is still online.")))
+    return "\n".join(lines) or str(_("No findings"))
+
+
 def preview_email(config, *, event=None, result=None):
     if event is None and result is None:
-        return render_message(config.subject, config.body, SAMPLE_VALUES)
+        values = {**SAMPLE_VALUES, "issues_summary": issues_summary(
+            {"customer_emails": 2, "attendee_names": 4}, {}, {},
+        )}
+        return render_message(config.subject, config.body, values)
     if event is None or result is None or result.event_id != event.pk:
         raise ValueError("Provide a matching event and audit result.")
+    with override(event.settings.locale):
+        return _event_email(config, event, result)
+
+
+def _event_email(config, event, result):
     schedule = result.schedule
     zone = event.timezone
     end = schedule.end.astimezone(zone) if schedule and schedule.end else None
@@ -52,24 +80,14 @@ def preview_email(config, *, event=None, result=None):
     path = reverse("control:event.index", kwargs={
         "organizer": event.organizer.slug, "event": event.slug,
     })
-    issues = [
-        f"{category.replace('_', ' ').capitalize()}: {count}"
-        for category, count in sorted(result.identifiers.items())
-    ]
-    issues.extend(
-        f"{category.replace('_', ' ').capitalize()} (manual review): {count}"
-        for category, count in sorted(result.review.items())
-    )
-    if result.notices.get("shop_online"):
-        issues.append("The ticket shop is still online.")
     return render_message(config.subject, config.body, {
         "event_name": str(event.name),
         "organizer_name": str(event.organizer.name),
-        "event_end": end.isoformat(sep=" ", timespec="minutes") if end else "Unknown",
-        "days_since_event": (result.checked_at.astimezone(zone).date() - end.date()).days if end else "Unknown",
-        "issues_summary": "\n".join(issues) or "No findings",
+        "event_end": end.isoformat(sep=" ", timespec="minutes") if end else str(_("Unknown")),
+        "days_since_event": (result.checked_at.astimezone(zone).date() - end.date()).days if end else str(_("Unknown")),
+        "issues_summary": issues_summary(result.identifiers, result.review, result.notices),
         "event_url": urljoin(settings.SITE_URL, path),
-        "due_date": due.isoformat(sep=" ", timespec="minutes") if due else "Unknown",
+        "due_date": due.isoformat(sep=" ", timespec="minutes") if due else str(_("Unknown")),
     })
 
 
