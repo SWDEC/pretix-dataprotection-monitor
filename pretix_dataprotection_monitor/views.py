@@ -19,6 +19,8 @@ from .audit import Status, audit_event
 from .forms import DeferralForm, MonitorSettingsForm
 from .labels import DELIVERY_LABELS, ISSUE_LABELS, RUN_LABELS, STATUS_LABELS
 from .mailing import preview_email, send_test_email
+from .rich_mail import clean_html
+from .templates_mail import linked_html
 from .models import AuditRun, EventAuditState, NotificationSettings, Reminder
 from .notifications import pending_reminder_ids, reconcile_reminder, request_reminder
 from .runs import enqueue_audit
@@ -114,8 +116,11 @@ class RunAudit(AdminView):
 
 class SettingsView(AdminView):
     def _show(self, request, form, config, preview=None):
+        html_mode = str(form["body_is_html"].value()).lower() in {"true", "1"}
+        body = form["body"].value() or ""
+        editor_html = clean_html(body) if html_mode else str(linked_html(body))
         return self.show(
-            request, "settings.html", form=form, preview=preview,
+            request, "settings.html", form=form, preview=preview, editor_html=editor_html,
             placeholders=sorted(PLACEHOLDERS), approved_run=_successful_runs(config).first(),
         )
 
@@ -133,6 +138,7 @@ class SettingsView(AdminView):
             draft = NotificationSettings(
                 subject=request.POST.get("subject", ""), body=request.POST.get("body", ""),
                 administrator_email=request.POST.get("administrator_email", ""),
+                body_is_html=str(request.POST.get("body_is_html", "")).lower() in {"true", "1", "on"},
             )
             form = MonitorSettingsForm(request.POST, instance=config, preview_only=True)
             try:

@@ -2,6 +2,9 @@ import re
 from dataclasses import dataclass
 from string import Formatter
 from urllib.parse import urlsplit
+from html.parser import HTMLParser
+
+from .rich_mail import clean_html, plain_text, trusted_html
 
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
@@ -70,7 +73,7 @@ LINK = re.compile(
 )
 
 
-def linked_html(body):
+def _linked_text(body, *, inherit=False):
     parts = []
     offset = 0
     for match in LINK.finditer(body):
@@ -84,29 +87,79 @@ def linked_html(body):
         except ValueError:
             host = None
         if host:
-            parts.append(format_html('<a href="{}">{}</a>', address, match["label"] or address))
+            if inherit:
+                parts.append(format_html('<a href="{}" style="color:inherit">{}</a>',
+                                         address, match["label"] or address))
+            else:
+                parts.append(format_html('<a href="{}">{}</a>', address, match["label"] or address))
             if match["bare"]:
                 parts.append(escape(match["bare"][len(address):]))
         else:
             parts.append(escape(match[0]))
         offset = match.end()
     parts.append(escape(body[offset:]))
+    return format_html_join("", "{}", ((part,) for part in parts))
+
+
+def linked_html(body):
     return format_html(
         '<pre style="white-space:pre-wrap;font-family:inherit">{}</pre>',
-        format_html_join("", "{}", ((part,) for part in parts)),
+        _linked_text(body),
     )
+
+
+class RichLinks(HTMLParser):
+    """Link text nodes while keeping existing anchors and styled markup."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self.anchor_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            attributes = dict(attrs)
+            style = attributes.get("style", "")
+            if not re.search(r"(?:^|;)\s*color\s*:", style, re.IGNORECASE):
+                attributes["style"] = style + ";color:inherit"
+            self.parts.append(str(format_html(
+                "<a{}>", format_html_join("", ' {}="{}"', attributes.items()),
+            )))
+            self.anchor_depth += 1
+        else:
+            self.parts.append(self.get_starttag_text())
+
+    def handle_startendtag(self, tag, attrs):
+        self.parts.append(self.get_starttag_text())
+
+    def handle_endtag(self, tag):
+        self.parts.append(f"</{tag}>")
+        if tag == "a":
+            self.anchor_depth = max(0, self.anchor_depth - 1)
+
+    def handle_data(self, data):
+        self.parts.append(str(escape(data)) if self.anchor_depth else str(_linked_text(data, inherit=True)))
+
+
+def rich_linked_html(body):
+    parser = RichLinks()
+    parser.feed(clean_html(body))
+    return clean_html("".join(parser.parts))
 
 
 @dataclass(frozen=True)
 class Message:
     subject: str
     body: str
+    html: str | None = None
+
+    def body_html(self):
+        return trusted_html(self.html) if self.html is not None else linked_html(self.body)
 
     def preview_html(self):
-        return format_html("<strong>{}</strong>{}", self.subject, linked_html(self.body))
+        return format_html("<strong>{}</strong>{}", self.subject, self.body_html())
 
 
-def render_message(subject, body, values):
+def render_message(subject, body, values, *, body_is_html=False):
     validate_template(subject, subject=True)
     validate_template(body)
     # Values are plain strings, interpolated once. Flatten all line separators
@@ -114,4 +167,13 @@ def render_message(subject, body, values):
     header = " ".join(_render(subject, values).replace("\x00", "").splitlines()).strip()
     if not header:
         raise ValidationError(_("The rendered subject is empty."))
+    if body_is_html:
+        # Escape each replacement before insertion into HTML. No replacement
+        # can become a tag or an attribute, even in a link destination.
+        html_values = {key: str(escape(value)).replace("\n", "<br>") for key, value in values.items()}
+        html = rich_linked_html(_render(body, html_values))
+        text = plain_text(html)
+        if not text:
+            raise ValidationError(_("Enter an email message."))
+        return Message(header[:300], text, html)
     return Message(header[:300], _render(body, values))

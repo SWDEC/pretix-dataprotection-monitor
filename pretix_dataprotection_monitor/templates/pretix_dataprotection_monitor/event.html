@@ -1,7 +1,11 @@
 {% extends "pretixcontrol/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% load bootstrap3 %}
 {% block title %}{{ event.name }} · {% translate "Data Protection Monitor" %}{% endblock %}
+{% block custom_header %}
+{{ block.super }}
+<script src="{% static 'pretix_dataprotection_monitor/mail-editor.js' %}" defer></script>
+{% endblock %}
 {% block content %}
 <p><a href="{% url 'plugins:pretix_dataprotection_monitor:dashboard' %}">{% translate "Data Protection Monitor" %}</a></p>
 <h1>{{ event.name }}</h1>
@@ -27,7 +31,7 @@
             <button class="btn btn-default" type="submit" name="action" value="preview">{% translate "Preview notification" %}</button>
             <button class="btn btn-primary" type="submit" name="action" value="send"{% if excluded or not enabled %} disabled{% endif %}>{% translate "Send reminder" %}</button>
         </form>
-        {% if preview %}<div class="panel panel-default" style="margin-top:15px"><div class="panel-heading">{% translate "Email preview" %}</div><div class="panel-body">{{ preview.preview_html }}</div></div>{% endif %}
+        {% if preview %}{% include "pretix_dataprotection_monitor/email_preview.html" %}{% endif %}
     </div>
     <div class="col-md-5">
         <h2>{% translate "Defer review" %}</h2>

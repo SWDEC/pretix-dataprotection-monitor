@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models.signals import pre_save
 from django.dispatch import receiver
 from django.templatetags.static import static
 from django.urls import reverse
@@ -14,6 +15,7 @@ from .mailing import MONITOR_HEADER, valid_address
 from .models import DeliveryAttempt, EventAuditState, NotificationSettings, Reminder
 from .organizer import organizer_summary
 from .templates_mail import linked_html
+from .rich_mail import PENDING_HTML, clean_html
 from .labels import ORGANIZER_PERMISSION
 
 DELIVERY_UNCONFIRMED = "dp_monitor_delivery_unconfirmed"
@@ -63,6 +65,17 @@ def _claim_mail(mail_id):
         return None
 
 
+@receiver(pre_save, sender=OutgoingMail, dispatch_uid="pretix_dataprotection_monitor.rich_body")
+def persist_rich_body(sender, instance, **kwargs):
+    html = PENDING_HTML.get()
+    if (
+        instance._state.adding and html is not None
+        and instance.headers.get(MONITOR_HEADER) in {"reminder", "test"}
+        and instance.event_id is None and instance.organizer_id is None
+    ):
+        instance.body_html = clean_html(html)
+
+
 @receiver(global_email_filter, dispatch_uid="pretix_dataprotection_monitor.send_guard")
 def guard_reminder_delivery(sender, *, message, outgoing_mail=None, **kwargs):
     if outgoing_mail is None or outgoing_mail.event_id is not None or outgoing_mail.organizer_id is not None:
@@ -72,7 +85,7 @@ def guard_reminder_delivery(sender, *, message, outgoing_mail=None, **kwargs):
         code = _claim_mail(outgoing_mail.pk)
         if code:
             raise WithholdMailException(code, "Administrative review required.")
-    if kind in {"reminder", "test"}:
+    if kind in {"reminder", "test"} and outgoing_mail.body_html is None:
         message.attach_alternative(linked_html(message.body), "text/html")
     return message
 

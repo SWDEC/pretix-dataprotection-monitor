@@ -15,6 +15,7 @@ class NotificationSettings(models.Model):
     initial_review_at = models.DateTimeField(null=True, blank=True)
     subject = models.CharField(max_length=300, default=DEFAULT_SUBJECT)
     body = models.TextField(default=DEFAULT_BODY)
+    body_is_html = models.BooleanField(default=False)
     reminder_days = models.PositiveIntegerField(default=14, validators=[MinValueValidator(1)])
     grace_days = models.PositiveIntegerField(default=30)
     audit_hours = models.PositiveIntegerField(default=24, validators=[MinValueValidator(1)])

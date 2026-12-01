@@ -567,3 +567,133 @@ msgstr "Keine Befunde"
 
 msgid "Unknown"
 msgstr "Unbekannt"
+
+
+msgid "Email formatting"
+msgstr "E-Mail-Formatierung"
+
+msgid "Undo"
+msgstr "Rückgängig"
+
+msgid "Redo"
+msgstr "Wiederholen"
+
+msgid "Bold"
+msgstr "Fett"
+
+msgid "Italic"
+msgstr "Kursiv"
+
+msgid "Underline"
+msgstr "Unterstrichen"
+
+msgid "Strikethrough"
+msgstr "Durchgestrichen"
+
+msgid "Subscript"
+msgstr "Tiefgestellt"
+
+msgid "Superscript"
+msgstr "Hochgestellt"
+
+msgid "Paragraph style"
+msgstr "Absatzformat"
+
+msgid "Paragraph"
+msgstr "Absatz"
+
+msgid "Heading"
+msgstr "Überschrift"
+
+msgid "Quote"
+msgstr "Zitat"
+
+msgid "Code block"
+msgstr "Codeblock"
+
+msgid "Font"
+msgstr "Schriftart"
+
+msgid "Font size"
+msgstr "Schriftgröße"
+
+msgid "Text colour"
+msgstr "Textfarbe"
+
+msgid "Highlight colour"
+msgstr "Hervorhebungsfarbe"
+
+msgid "Bullet list"
+msgstr "Aufzählung"
+
+msgid "Numbered list"
+msgstr "Nummerierte Liste"
+
+msgid "List"
+msgstr "Liste"
+
+msgid "Decrease indent"
+msgstr "Einzug verkleinern"
+
+msgid "Increase indent"
+msgstr "Einzug vergrößern"
+
+msgid "Left"
+msgstr "Linksbündig"
+
+msgid "Centre"
+msgstr "Zentriert"
+
+msgid "Right"
+msgstr "Rechtsbündig"
+
+msgid "Justify"
+msgstr "Blocksatz"
+
+msgid "Remove link"
+msgstr "Link entfernen"
+
+msgid "Divider"
+msgstr "Trennlinie"
+
+msgid "Clear formatting"
+msgstr "Formatierung entfernen"
+
+msgid "Link URL"
+msgstr "Linkadresse"
+
+msgid "Insert link"
+msgstr "Link einfügen"
+
+msgid "Rows"
+msgstr "Zeilen"
+
+msgid "Columns"
+msgstr "Spalten"
+
+msgid "Insert table"
+msgstr "Tabelle einfügen"
+
+msgid "Remove table"
+msgstr "Tabelle entfernen"
+
+msgid "Enter a valid HTTP, HTTPS or mailto link."
+msgstr "Gib einen gültigen HTTP-, HTTPS- oder mailto-Link ein."
+
+msgid "Select text and use the toolbar. Placeholders can be formatted like normal text. Paste inserts plain text."
+msgstr "Markiere Text und nutze die Werkzeugleiste. Platzhalter kannst du wie normalen Text formatieren. Eingefügter Text übernimmt die Formatierung an der Einfügestelle."
+
+msgid "Enter an email message."
+msgstr "Gib einen E-Mail-Text ein."
+
+msgid "Subject"
+msgstr "Betreff"
+
+msgid "Message"
+msgstr "Nachricht"
+
+msgid "Use the toolbar to format your message and insert links."
+msgstr "Nutze die Werkzeugleiste, um deine Nachricht zu formatieren und Links einzufügen."
+
+msgid "Write links directly in the text, then select the link text to format it."
+msgstr "Schreibe Links direkt in den Text. Markiere anschließend den Linktext, um ihn zu formatieren."

@@ -7,7 +7,7 @@ class DataProtectionMonitorApp(PluginConfig):
     class PretixPluginMeta:
         name = "Data Protection Monitor"
         author = "SWD-EC"
-        version = "0.5.5"
+        version = "0.6.0"
         description = "Installation-wide read-only audit of completed events."
         category = "FEATURE"
         visible = False
